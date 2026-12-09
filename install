@@ -35,6 +35,8 @@ find_openwebui() {
   exe="$(command -v open-webui 2>/dev/null || true)"
   for py in "$(head -n 1 "$exe" 2>/dev/null | sed -n 's/^#! *//p')" python3 python; do
     [ -n "$py" ] || continue
+    # On a Mac without Apple's developer tools, /usr/bin/python3 is a stub that opens an install dialog. Never trigger that.
+    if [ "$(uname)" = Darwin ] && [ "$(command -v "$py" 2>/dev/null)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then continue; fi
     dir="$($py -c 'import open_webui, os; print(os.path.dirname(open_webui.__file__))' 2>/dev/null || true)"
     if [ -n "$dir" ]; then printf '%s\n' "$dir"; return; fi
   done
@@ -64,7 +66,8 @@ if [ -n "$OWUI_BLOCKED" ]; then
 elif [ "${#OWUI_DIRS[@]}" -gt 0 ]; then
   for d in "${OWUI_DIRS[@]}"; do say "$(short "$d")/loader.js and pet.txt  ${D}the pet in Open WebUI$O"; done
 else
-  say "${D}Open WebUI: not found here. Running it in Docker? See docs/docker.md.$O"
+  say "${D}Open WebUI: not found here, skipped.$O"
+  say "${D}  (Installed in a virtual environment? Activate it, then run ./install again. Docker? See docs/docker.md.)$O"
 fi
 if [ "$HAVE_OPENCODE" = 1 ]; then say "$(short "$OPENCODE/plugins/petfile/tui.tsx")  ${D}the pet in OpenCode$O"
 else say "${D}OpenCode: not found here, skipped.$O"; fi
@@ -107,6 +110,9 @@ ask() { # question -> 0 for yes. Only ever asks in a real terminal; --yes does n
 }
 NEED_PATH=0; case ":$PATH:" in *":$BIN:"*) ;; *) NEED_PATH=1 ;; esac
 PATH_LINE="export PATH=\"$BIN:\$PATH\"  # added by petfile"
+HELLO_LINE="[ -t 1 ] && \"$BIN/pet\"  # added by petfile"
+has_line() { [ -n "$RC" ] && [ -f "$RC" ] && grep -qF "$1" "$RC"; }
+if [ "$NEED_PATH" = 1 ] && has_line "$PATH_LINE"; then NEED_PATH=2; fi   # already added on an earlier run
 if [ "$NEED_PATH" = 1 ]; then
   title "One more thing"
   say "Your terminal does not look in $(short "$BIN") for commands yet."
@@ -114,8 +120,8 @@ if [ "$NEED_PATH" = 1 ]; then
     printf '\n%s\n' "$PATH_LINE" >> "$RC"; say "${G}added$O to $(short "$RC"): $PATH_LINE"; NEED_PATH=2
   fi
 fi
-if ask "Should your pet say hello each time you open a terminal? (one more line in $(short "$RC"))"; then
-  printf '%s\n' "\"$BIN/pet\"  # added by petfile" >> "$RC"; say "${G}added$O to $(short "$RC"): \"$BIN/pet\"  # added by petfile"
+if ! has_line "$HELLO_LINE" && ask "Should your pet say hello each time you open a terminal? (one more line in $(short "$RC"))"; then
+  printf '%s\n' "$HELLO_LINE" >> "$RC"; say "${G}added$O to $(short "$RC"): $HELLO_LINE"
 fi
 
 title "Done"
@@ -123,7 +129,10 @@ case "$NEED_PATH" in
   0) say "Try it:  ${B}pet$O   then   ${B}pet dance$O   then   ${B}pet run sleep 2$O" ;;
   2) say "Open a new terminal window, then try:  ${B}pet$O   then   ${B}pet dance$O" ;;
   1) say "To use the pet command, add this line to $([ -n "$RC" ] && short "$RC" || echo "your shell startup file") and open a new terminal:"
-     printf '\n      %s\n\n' "export PATH=\"$BIN:\$PATH\""
+     case "${SHELL:-}" in
+       */fish) printf '\n      %s\n\n' "fish_add_path \"$BIN\"   (fish: just run this once)" ;;
+       *)      printf '\n      %s\n\n' "export PATH=\"$BIN:\$PATH\"" ;;
+     esac
      say "Or run it by its full path right now:  ${B}$(short "$BIN/pet")$O" ;;
 esac
 [ "${#OWUI_DIRS[@]}" -gt 0 ] && [ -z "$OWUI_BLOCKED" ] && say "Open WebUI: reload the page. Your pet sits on the message box."
