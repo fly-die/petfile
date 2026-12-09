@@ -64,7 +64,7 @@ for sh in zsh bash fish; do
     chk "[$sh] two marked lines in startup file" '[ "$(grep -c "# added by petfile" "$rc")" = 2 ]'
     o2="$(ANSWERS=y,y,y ptyrun 100 -- ./install)"; chk "[$sh] second install adds no duplicate lines" '[ "$(grep -c "# added by petfile" "$rc")" = 2 ] && echo "$o2" | grep -q "\[rc=0\]"'
     if command -v $sh >/dev/null; then fl=-ic; [ "$sh" = bash ] && [ "$(uname)" = Darwin ] && fl=-lic   # a Mac terminal opens bash as a login shell
-      o="$(TERM=xterm-256color ptyrun 80 -- $sh $fl 'command -v pet; echo END')"; chk "[$sh] new shell finds pet and greets" 'echo "$o" | grep -q "/.local/bin/pet" && echo "$o" | grep -q "▀"'; echo "$o" | grep -q "timed out" && echo "$o" | strip | tail -15
+      o="$(TERM=xterm-256color skip_global_compinit=1 ptyrun 80 -- $sh $fl 'command -v pet; echo END')"; chk "[$sh] new shell finds pet and greets" 'echo "$o" | grep -q "/.local/bin/pet" && echo "$o" | grep -q "▀"'; echo "$o" | grep -q "timed out" && echo "$o" | strip | tail -15
       o="$($sh -c ". \"$rc\"; echo quiet" 2>&1)"; chk "[$sh] no greeting when not a terminal" '[ "$o" = quiet ]'
     else echo "SKIP  [$sh] not installed here"; fi
   else chk "[fish] no startup file touched, fish hint shown" 'echo "$o" | grep -q fish_add_path && [ ! -e "$HOME/.zshrc" ] && [ ! -e "$HOME/.bashrc" ]'; fi
