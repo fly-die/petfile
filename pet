@@ -12,7 +12,7 @@
 # The pet is drawn from one text file (pet.txt). This script only reads that file and prints to your
 # terminal; `pet sync` copies it to the places `./install` set up. Works in bash 3.2+ (macOS) and newer.
 set -u
-VERSION="0.1.0"
+VERSION="1.0.0"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/petfile"
 PET_FILE="${PET_FILE:-$CONF/pet.txt}"
 E=$'\033'

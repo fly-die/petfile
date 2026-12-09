@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install zsh (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
+      - name: Syntax check
+        run: bash -n pet && bash -n install && bash -n uninstall
+      - name: Fresh download and fresh clone, end to end
+        run: |
+          bash tests/e2e.sh "$PWD" | tee result.txt
+          tail -1 result.txt | grep -q ", 0 failed"
