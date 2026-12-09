@@ -221,6 +221,7 @@ case "${1:-}" in
   "")
     if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && load_pet; then
       make_frames; show "$(hello)" "$NAME${COSTUME:+, dressed for $COSTUME}  ·  pet help"
+    elif load_pet 2>/dev/null; then echo "$NAME: $(hello)"   # no colours or not a terminal: just the words
     else usage; fi ;;
   *) echo "pet: unknown command '$1'" >&2; usage >&2; exit 2 ;;
 esac
