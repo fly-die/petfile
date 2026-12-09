@@ -79,8 +79,8 @@ Each letter is one pixel. `.` is empty, and the other letters are colours define
 To draw a pet:
 
 1. Open the [editor](https://fly-die.github.io/petfile/) and draw.
-2. Press **copy pet.txt**.
-3. Paste it into your `pet.txt` and run `pet`.
+2. Press **Download pet.txt**.
+3. Run `mv ~/Downloads/pet.txt ~/.config/petfile/pet.txt`, then `pet`.
 
 ### Costumes
 
@@ -133,11 +133,13 @@ All of it is plain text: [`pet`](pet), [`install`](install), [`uninstall`](unins
 
 ## Gallery
 
-To add your pet, save it as `gallery/<name>.txt` and open a pull request.
+<!-- gallery:start -->
+<table>
+<tr><td align="center"><a href="gallery/pip.txt"><img src="gallery/pip.svg" width="96" alt="Pip"></a><br><b>Pip</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td></tr>
+</table>
+<!-- gallery:end -->
 
-| Pet | By |
-|---|---|
-| [Pip](gallery/pip.txt) | [fly-die](https://github.com/fly-die) |
+To add your pet, see [gallery/README.md](gallery/README.md).
 
 ## Requirements
 

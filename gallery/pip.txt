@@ -1,3 +1,4 @@
+# by: fly-die
 # pet.txt: your pet. The terminal (pet), Open WebUI and OpenCode all draw it from this one file.
 # Easiest way to change it: the editor at https://fly-die.github.io/petfile/
 #

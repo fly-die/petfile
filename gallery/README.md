@@ -1,13 +1,16 @@
 # Gallery
 
-Pets other people drew. To add yours:
+<!-- gallery:start -->
+<table>
+<tr><td align="center"><a href="pip.txt"><img src="pip.svg" width="96" alt="Pip"></a><br><b>Pip</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td></tr>
+</table>
+<!-- gallery:end -->
 
-1. Draw it in the [editor](https://fly-die.github.io/petfile/) and copy the text.
-2. Save it here as `gallery/<name>.txt`.
-3. Open a pull request. Say one line about your pet if you like.
+## Add your pet
+
+1. Draw it in the [editor](https://fly-die.github.io/petfile/) and download `pet.txt`.
+2. Save it here as `gallery/<name>.txt`. Add a line `# by: your-github-name` at the top.
+3. Run `python3 gallery/build.py`. It draws the picture and updates the tables.
+4. Open a pull request.
 
 To try a pet from here: `PET_FILE=gallery/pip.txt ./pet`
-
-| Pet | By |
-|---|---|
-| [Pip](pip.txt), the sprout | [fly-die](https://github.com/fly-die) |
