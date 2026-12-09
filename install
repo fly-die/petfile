@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# install: put the pet where you can use it. It shows its plan first and asks before it writes anything.
+#
+#   ./install             show the plan, ask, then do it
+#   ./install --dry-run   only show the plan
+#   ./install --yes       do it without asking
+#
+# No admin rights, no downloads, nothing sent anywhere. It only copies files from this folder, and
+# ./uninstall removes them again. Every file it writes is listed in the plan and in the README.
+set -eu
+HERE="$(cd "$(dirname "$0")" && pwd)"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/petfile"
+BIN="${PETFILE_BIN:-$HOME/.local/bin}"
+OPENCODE="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+MODE=ask
+case "${1:-}" in
+  --dry-run) MODE=dry ;;
+  --yes|-y) MODE=yes ;;
+  "" ) ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+
+B=""; D=""; G=""; Y=""; O=""
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then B=$'\033[1m'; D=$'\033[2m'; G=$'\033[32m'; Y=$'\033[33m'; O=$'\033[0m'; fi
+say()  { printf '  %s\n' "$*"; }
+title() { printf '\n%s%s%s\n' "$B" "$*" "$O"; }
+short() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+
+# ── what is on this machine ──────────────────────────────────────────────────
+# Open WebUI installed with pip keeps its web files in <python packages>/open_webui/frontend/static.
+# Set PETFILE_OPENWEBUI=/path/to/open_webui if yours lives somewhere this does not find.
+find_openwebui() {
+  local py dir exe
+  if [ -n "${PETFILE_OPENWEBUI:-}" ]; then printf '%s\n' "$PETFILE_OPENWEBUI"; return; fi
+  exe="$(command -v open-webui 2>/dev/null || true)"
+  for py in "$(head -n 1 "$exe" 2>/dev/null | sed -n 's/^#! *//p')" python3 python; do
+    [ -n "$py" ] || continue
+    dir="$($py -c 'import open_webui, os; print(os.path.dirname(open_webui.__file__))' 2>/dev/null || true)"
+    if [ -n "$dir" ]; then printf '%s\n' "$dir"; return; fi
+  done
+}
+OWUI="$(find_openwebui)"
+OWUI_DIRS=()
+if [ -n "$OWUI" ] && [ -d "$OWUI/frontend/static" ]; then
+  OWUI_DIRS=("$OWUI/frontend/static")
+  [ -d "$OWUI/static" ] && OWUI_DIRS[1]="$OWUI/static"
+fi
+# never overwrite a loader.js someone else put there
+OWUI_BLOCKED=""
+for d in ${OWUI_DIRS[@]+"${OWUI_DIRS[@]}"}; do
+  if [ -s "$d/loader.js" ] && ! grep -q "petfile" "$d/loader.js"; then OWUI_BLOCKED="$d/loader.js"; fi
+done
+HAVE_OPENCODE=0
+if command -v opencode >/dev/null 2>&1 || [ -d "$OPENCODE" ]; then HAVE_OPENCODE=1; fi
+
+# ── the plan ─────────────────────────────────────────────────────────────────
+printf '\n%spetfile%s  a tiny pet for your terminal, Open WebUI and OpenCode\n' "$B" "$O"
+title "This will write these files, and nothing else:"
+if [ -e "$CONF/pet.txt" ]; then say "$(short "$CONF/pet.txt")  ${D}your pet (already there, kept as it is)$O"
+else say "$(short "$CONF/pet.txt")  ${D}your pet (starts as Pip)$O"; fi
+say "$(short "$BIN/pet")  ${D}the pet command for your terminal$O"
+if [ -n "$OWUI_BLOCKED" ]; then
+  say "${Y}Open WebUI: skipped.$O ${D}$(short "$OWUI_BLOCKED") already has someone else's code in it.$O"
+elif [ "${#OWUI_DIRS[@]}" -gt 0 ]; then
+  for d in "${OWUI_DIRS[@]}"; do say "$(short "$d")/loader.js and pet.txt  ${D}the pet in Open WebUI$O"; done
+else
+  say "${D}Open WebUI: not found here. Running it in Docker? See docs/docker.md.$O"
+fi
+if [ "$HAVE_OPENCODE" = 1 ]; then say "$(short "$OPENCODE/plugins/petfile/tui.tsx")  ${D}the pet in OpenCode$O"
+else say "${D}OpenCode: not found here, skipped.$O"; fi
+say "$(short "$CONF/installed")  ${D}the list of the files above, so ./uninstall can remove them$O"
+
+if [ "$MODE" = dry ]; then printf '\n  %sDry run: nothing was written.%s\n\n' "$D" "$O"; exit 0; fi
+if [ "$MODE" = ask ]; then
+  if ! { : < /dev/tty; } 2>/dev/null; then printf '\n  Not a terminal, so I cannot ask. Run ./install --yes to go ahead.\n\n'; exit 1; fi
+  printf '\n  Go ahead? [y/N] '
+  read -r answer < /dev/tty
+  case "$answer" in y|Y|yes|YES) ;; *) printf '  Nothing was written.\n\n'; exit 0 ;; esac
+fi
+
+# ── do it ────────────────────────────────────────────────────────────────────
+mkdir -p "$CONF" "$BIN"
+LIST="$CONF/installed"; : > "$LIST"
+put() { cp "$1" "$2"; printf '%s\n' "$2" >> "$LIST"; say "${G}wrote$O $(short "$2")"; }
+title "Installing"
+if [ ! -e "$CONF/pet.txt" ]; then cp "$HERE/pet.txt" "$CONF/pet.txt"; say "${G}wrote$O $(short "$CONF/pet.txt")"; fi
+put "$HERE/pet" "$BIN/pet"; chmod +x "$BIN/pet"
+: > "$CONF/openwebui-dirs"
+if [ -z "$OWUI_BLOCKED" ]; then
+  for d in ${OWUI_DIRS[@]+"${OWUI_DIRS[@]}"}; do
+    put "$HERE/openwebui/loader.js" "$d/loader.js"
+    put "$CONF/pet.txt" "$d/pet.txt"
+    printf '%s\n' "$d" >> "$CONF/openwebui-dirs"
+  done
+fi
+if [ "$HAVE_OPENCODE" = 1 ]; then
+  mkdir -p "$OPENCODE/plugins/petfile"
+  put "$HERE/opencode/tui.tsx" "$OPENCODE/plugins/petfile/tui.tsx"
+fi
+
+# ── two optional lines in your shell's startup file, each asked for separately ──
+case "${SHELL:-}" in */zsh) RC="$HOME/.zshrc" ;; */bash) RC="$HOME/.bashrc"; [ "$(uname)" = Darwin ] && RC="$HOME/.bash_profile" ;; *) RC="" ;; esac
+ask() { # question -> 0 for yes. Only ever asks in a real terminal; --yes does not answer these for you.
+  [ "$MODE" = ask ] && [ -n "$RC" ] || return 1
+  printf '\n  %s [y/N] ' "$1"; read -r answer < /dev/tty
+  case "$answer" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
+}
+NEED_PATH=0; case ":$PATH:" in *":$BIN:"*) ;; *) NEED_PATH=1 ;; esac
+PATH_LINE="export PATH=\"$BIN:\$PATH\"  # added by petfile"
+if [ "$NEED_PATH" = 1 ]; then
+  title "One more thing"
+  say "Your terminal does not look in $(short "$BIN") for commands yet."
+  if ask "Add one line to $(short "$RC") so the pet command works in new terminals?"; then
+    printf '\n%s\n' "$PATH_LINE" >> "$RC"; say "${G}added$O to $(short "$RC"): $PATH_LINE"; NEED_PATH=2
+  fi
+fi
+if ask "Should your pet say hello each time you open a terminal? (one more line in $(short "$RC"))"; then
+  printf '%s\n' "\"$BIN/pet\"  # added by petfile" >> "$RC"; say "${G}added$O to $(short "$RC"): \"$BIN/pet\"  # added by petfile"
+fi
+
+title "Done"
+case "$NEED_PATH" in
+  0) say "Try it:  ${B}pet$O   then   ${B}pet dance$O   then   ${B}pet run sleep 2$O" ;;
+  2) say "Open a new terminal window, then try:  ${B}pet$O   then   ${B}pet dance$O" ;;
+  1) say "To use the pet command, add this line to $([ -n "$RC" ] && short "$RC" || echo "your shell startup file") and open a new terminal:"
+     printf '\n      %s\n\n' "export PATH=\"$BIN:\$PATH\""
+     say "Or run it by its full path right now:  ${B}$(short "$BIN/pet")$O" ;;
+esac
+[ "${#OWUI_DIRS[@]}" -gt 0 ] && [ -z "$OWUI_BLOCKED" ] && say "Open WebUI: reload the page. Your pet sits on the message box."
+[ "$HAVE_OPENCODE" = 1 ] && say "OpenCode: restart it. Your pet is on the home screen."
+say "Draw your own pet:  https://fly-die.github.io/petfile/"
+printf '\n'

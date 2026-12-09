@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# pet: a tiny animated pet for your terminal.  https://github.com/fly-die/petfile
+#
+#   pet                  say hello
+#   pet say "anything"   say that instead
+#   pet dance            a few seconds of showing off
+#   pet run <command>    keep you company while <command> runs: hops when it works, droops when it fails
+#   pet run -v <command> same, and always print the command's output afterwards
+#   pet sync             copy your pet.txt to Open WebUI again after you changed it
+#   pet path             where your pet.txt lives
+#
+# The pet is drawn from one text file (pet.txt). This script only reads that file and prints to your
+# terminal; `pet sync` copies it to the places `./install` set up. Works in bash 3.2+ (macOS) and newer.
+set -u
+VERSION="0.1.0"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/petfile"
+PET_FILE="${PET_FILE:-$CONF/pet.txt}"
+E=$'\033'
+
+# ── colours ──────────────────────────────────────────────────────────────────
+# 24-bit colour where the terminal says it can, the nearest of 256 colours otherwise (macOS Terminal).
+TRUE=0; case "${COLORTERM:-}" in truecolor|24bit) TRUE=1 ;; esac
+set_color() { # letter rrggbb -> FG_<letter>, BG_<letter>
+  local r=$((16#${2:0:2})) g=$((16#${2:2:2})) b=$((16#${2:4:2})) n
+  if [ "$TRUE" = 1 ]; then
+    eval "FG_$1='38;2;$r;$g;$b'; BG_$1='48;2;$r;$g;$b'"
+  else
+    n=$((16 + 36 * ((r * 5 + 127) / 255) + 6 * ((g * 5 + 127) / 255) + (b * 5 + 127) / 255))
+    eval "FG_$1='38;5;$n'; BG_$1='48;5;$n'"
+  fi
+}
+
+# ── read pet.txt ─────────────────────────────────────────────────────────────
+GRID=(); SAD=(); TOP=(); FACE=(); NAME="pet"; COSTUME=""
+load_pet() {
+  [ -r "$PET_FILE" ] || { echo "pet: no pet file at $PET_FILE (run ./install, or set PET_FILE)" >&2; return 1; }
+  local line key a b take=0 target="" worn=0 hit=0 range from to md ymd
+  md=$((10#${PET_DATE:-$(date +%m%d)})); ymd=$((10#$(date +%Y) * 10000 + md))
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    if [ "$take" -gt 0 ]; then
+      case "$target" in
+        grid) GRID[${#GRID[@]}]="$line" ;;
+        sad)  SAD[${#SAD[@]}]="$line" ;;
+        top)  [ "$hit" = 1 ] && TOP[${#TOP[@]}]="$line" ;;
+        face) [ "$hit" = 1 ] && FACE[${#FACE[@]}]="$line" ;;
+      esac
+      take=$((take - 1)); continue
+    fi
+    case "$line" in ""|\#*) continue ;; esac
+    read -r key a b <<<"$line"
+    case "$key" in
+      name)  NAME="$a" ;;
+      color) case "$a$b" in [a-z][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) set_color "$a" "$b" ;; esac ;;
+      grid)  target=grid; take=12 ;;
+      sad)   target=sad; take=4 ;;
+      top)   target=top; take=4 ;;
+      face)  target=face; take=2 ;;
+      costume)
+        hit=0
+        if [ "$worn" = 0 ]; then
+          local IFS_OLD="$IFS"; IFS=,
+          for range in $b; do
+            from=$((10#${range%-*})); to=$((10#${range#*-}))
+            if [ "${#range}" -gt 9 ]; then [ "$ymd" -ge "$from" ] && [ "$ymd" -le "$to" ] && hit=1
+            elif [ "$from" -le "$to" ]; then [ "$md" -ge "$from" ] && [ "$md" -le "$to" ] && hit=1
+            else { [ "$md" -ge "$from" ] || [ "$md" -le "$to" ]; } && hit=1
+            fi
+          done
+          IFS="$IFS_OLD"
+          if [ "$hit" = 1 ]; then worn=1; COSTUME="$a"; fi
+        fi ;;
+    esac
+  done < "$PET_FILE"
+  [ "${#GRID[@]}" -eq 12 ] || { echo "pet: $PET_FILE needs a 'grid' line followed by 12 rows" >&2; return 1; }
+  local i
+  if [ "${#TOP[@]}" -eq 4 ]; then for i in 0 1 2 3; do GRID[$i]="${TOP[$i]}"; done; fi
+  if [ "${#FACE[@]}" -eq 2 ]; then GRID[7]="${FACE[0]}"; GRID[8]="${FACE[1]}"; fi
+  for i in 0 1 2 3 4 5 6 7 8 9 10 11; do GRID[$i]="$(printf '%-12s' "${GRID[$i]}" | tr ' ' '.')"; GRID[$i]="${GRID[$i]:0:12}"; done
+}
+
+# ── draw: two pixels per character, using half blocks ───────────────────────
+render() { # frame-name row0 .. row11 -> array F_<name> with 6 lines
+  local name="$1"; shift
+  local g=("$@") r x t b s fgt fgb bgb
+  eval "F_$name=()"
+  for r in 0 1 2 3 4 5; do
+    s=""
+    for x in 0 1 2 3 4 5 6 7 8 9 10 11; do
+      t="${g[$((2 * r))]:$x:1}"; b="${g[$((2 * r + 1))]:$x:1}"
+      fgt=""; fgb=""; bgb=""
+      case "$t" in [a-z]) eval "fgt=\${FG_$t:-}" ;; esac
+      case "$b" in [a-z]) eval "fgb=\${FG_$b:-}; bgb=\${BG_$b:-}" ;; esac
+      if [ -z "$fgt" ] && [ -z "$fgb" ]; then s="$s "
+      elif [ -z "$fgb" ]; then s="$s$E[${fgt}m▀$E[0m"
+      elif [ -z "$fgt" ]; then s="$s$E[${fgb}m▄$E[0m"
+      elif [ "$t" = "$b" ]; then s="$s$E[${fgt}m█$E[0m"
+      else s="$s$E[${fgt};${bgb}m▀$E[0m"
+      fi
+    done
+    eval "F_$name[$r]=\"\$s\""
+  done
+}
+make_frames() {
+  local f i body
+  render idle "${GRID[@]}"
+  f=("${GRID[@]}"); body="$(printf '%s' "${f[7]}" | tr -d '.d' | cut -c1)"; f[7]="${f[7]//d/${body:-.}}"
+  render blink "${f[@]}"                                             # eyes half shut
+  f=("${GRID[@]}"); for i in 0 1 2; do f[$i]=".${f[$i]:0:11}"; done
+  render right "${f[@]}"                                             # top sways right
+  f=("${GRID[@]}"); for i in 0 1 2; do f[$i]="${f[$i]:1:11}."; done
+  render left "${f[@]}"                                              # and left
+  f=("${GRID[@]}"); if [ "${#SAD[@]}" -eq 4 ]; then for i in 0 1 2 3; do f[$i]="${SAD[$i]}"; done; fi
+  render sad "${f[@]}"                                               # drooping
+}
+frame_row() { eval "printf '%s' \"\${F_$1[$2]}\""; }
+draw() { # frame rows-up: repaint the 12 pet columns in place, leaving the text beside them alone
+  local i out="${E}7$E[${2}A"
+  for i in 0 1 2 3 4 5; do out="$out"$'\r'"  $(frame_row "$1" "$i")$E[0m$E[1B"; done
+  printf '%s%s' "$out" "${E}8"
+}
+
+BOLD="$E[1m"; DIM="$E[2m"; GREEN="$E[32m"; RED="$E[31m"; OFF="$E[0m"
+show() { # title subtitle: the pet with two lines of text beside it
+  local i
+  printf '\n'
+  for i in 0 1 2 3 4 5; do
+    case "$i" in
+      2) printf '  %s%s  %s%s%s\n' "$(frame_row idle $i)" "$OFF" "$BOLD" "$1" "$OFF" ;;
+      3) printf '  %s%s  %s%s%s\n' "$(frame_row idle $i)" "$OFF" "$DIM" "$2" "$OFF" ;;
+      *) printf '  %s%s\n' "$(frame_row idle $i)" "$OFF" ;;
+    esac
+  done
+  printf '\n'
+}
+now() { perl -MTime::HiRes=time -e 'printf "%.1f", time' 2>/dev/null || date +%s; }
+usage() { sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'; }
+hop() { # one small hop into the empty line above the pet; the cursor sits 7 lines below its top row
+  draw idle 8; printf '%s' "${E}7$E[2A"$'\r'"$E[K${E}8"; sleep 0.12
+  printf '%s' "${E}7$E[9A"$'\r'"$E[K${E}8"; draw idle 7
+}
+hello() { # something small to say, a different one each time
+  local lines=("hi." "nice terminal." "I am 144 pixels of support." "you look like you could use a pet."
+               "still here." "did you drink water today?" "I believe in you, whatever this is." "no thoughts, just pixels.")
+  printf '%s' "${lines[$((RANDOM % ${#lines[@]}))]}"
+}
+cmd_dance() {
+  [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && load_pet || { usage; return 0; }
+  make_frames; show "$NAME" "watch this"
+  printf '%s' "$E[?25l"; trap 'printf "%s" "$E[?25h"; exit 130' INT TERM
+  local k
+  for k in right left right left idle; do draw "$k" 7; sleep 0.16; done
+  hop; sleep 0.1; hop
+  for k in blink idle left right idle; do draw "$k" 7; sleep 0.16; done
+  hop
+  printf '%s' "$E[?25h"
+}
+
+cmd_run() {
+  local verbose=0
+  if [ "${1:-}" = "-v" ]; then verbose=1; shift; fi
+  [ "$#" -gt 0 ] || { usage; return 2; }
+  # not a terminal, or colours switched off: stay out of the way and just run it
+  if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ] || ! load_pet 2>/dev/null; then exec "$@"; fi
+  make_frames
+  local out tick=0 last="" rc t0 took cols spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' kind
+  out="$(mktemp "${TMPDIR:-/tmp}/petfile.XXXXXX")" || exec "$@"
+  cols="$(tput cols 2>/dev/null || echo 80)"
+  show "❯ $*" "$NAME is watching"
+  printf '%s' "$E[?25l"
+  "$@" > "$out" 2>&1 &
+  local pid=$!
+  trap 'kill "$pid" 2>/dev/null; printf "\r%s%s\n" "$E[K" "$E[?25h"; rm -f "$out"; exit 130' INT TERM
+  t0="$(now)"
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ $((tick % 6)) -eq 0 ]; then                                  # the command's newest line, kept short
+      last="$(tail -n 1 "$out" 2>/dev/null | tr -d '\033\r' | cut -c1-$((cols - 28)))"
+    fi
+    printf '\r  %s%s%s %srunning %ss%s  %s%s%s%s' "$DIM" "${spin:$((tick % 10)):1}" "$OFF" "$BOLD" "$SECONDS" "$OFF" "$DIM" "$last" "$OFF" "$E[K"
+    case $((tick % 40)) in 12) kind=right ;; 24) kind=left ;; 38) kind=blink ;; 0|18|30) kind=idle ;; *) kind="" ;; esac
+    [ -n "$kind" ] && draw "$kind" 7
+    tick=$((tick + 1)); sleep 0.08
+  done
+  wait "$pid"; rc=$?
+  trap - INT TERM
+  took="$(awk "BEGIN { printf \"%.1f\", $(now) - $t0 }" 2>/dev/null || echo "$SECONDS")"
+  printf '\r%s' "$E[K"
+  if [ "$rc" -eq 0 ]; then
+    hop
+    printf '  %s●%s %sdone%s  %s%ss%s\n' "$GREEN" "$OFF" "$BOLD" "$OFF" "$DIM" "$took" "$OFF"
+    if [ "$verbose" = 1 ] && [ -s "$out" ]; then printf '\n'; cat "$out"; fi
+  else
+    draw sad 7
+    printf '  %s●%s %s%sfailed%s  %sexit %s · %ss%s\n' "$RED" "$OFF" "$BOLD" "$RED" "$OFF" "$DIM" "$rc" "$took" "$OFF"
+    if [ -s "$out" ]; then printf '\n'; cat "$out"; fi                # when it fails you want to see why
+  fi
+  printf '%s\n' "$E[?25h"
+  rm -f "$out"
+  return "$rc"
+}
+
+cmd_sync() { # copy pet.txt to the Open WebUI folders the installer recorded
+  local n=0 dir
+  [ -r "$CONF/openwebui-dirs" ] || { echo "pet: nothing to sync (Open WebUI was not set up by ./install)"; return 0; }
+  while IFS= read -r dir; do
+    if [ -d "$dir" ]; then cp "$PET_FILE" "$dir/pet.txt" && n=$((n + 1)); fi
+  done < "$CONF/openwebui-dirs"
+  echo "pet: copied pet.txt to $n Open WebUI folder(s). Reload the page to see it."
+}
+
+case "${1:-}" in
+  run)  shift; cmd_run "$@" ;;
+  dance) cmd_dance ;;
+  say)  shift
+    if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && load_pet; then make_frames; show "${*:-...}" "$NAME"
+    else echo "${*:-...}"; fi ;;
+  sync) cmd_sync ;;
+  path) echo "$PET_FILE" ;;
+  -h|--help|help) usage ;;
+  -V|--version) echo "petfile $VERSION" ;;
+  "")
+    if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && load_pet; then
+      make_frames; show "$(hello)" "$NAME${COSTUME:+, dressed for $COSTUME}  ·  pet help"
+    else usage; fi ;;
+  *) echo "pet: unknown command '$1'" >&2; usage >&2; exit 2 ;;
+esac

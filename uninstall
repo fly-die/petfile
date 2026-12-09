@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# uninstall: remove what ./install wrote.
+#
+#   ./uninstall         remove the pet command and the Open WebUI and OpenCode parts; keep your pet.txt
+#   ./uninstall --all   also remove your pet.txt and the petfile config folder
+set -eu
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/petfile"
+LIST="$CONF/installed"
+short() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+printf '\n'
+if [ -r "$LIST" ]; then
+  while IFS= read -r f; do
+    [ -e "$f" ] || continue
+    case "$f" in
+      */loader.js) : > "$f"; printf '  emptied %s  (Open WebUI expects the file to exist)\n' "$(short "$f")" ;;
+      *) rm -f "$f"; printf '  removed %s\n' "$(short "$f")" ;;
+    esac
+    case "$f" in */plugins/petfile/tui.tsx) rmdir "$(dirname "$f")" 2>/dev/null || true ;; esac
+  done < "$LIST"
+  rm -f "$LIST" "$CONF/openwebui-dirs"
+else
+  printf '  Nothing to remove: no install list at %s\n' "$(short "$LIST")"
+fi
+# the lines ./install may have added to your shell's startup file
+for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile"; do
+  if [ -f "$rc" ] && grep -q "# added by petfile" "$rc"; then
+    grep -v "# added by petfile" "$rc" > "$rc.petfile-tmp" || true
+    cat "$rc.petfile-tmp" > "$rc"; rm -f "$rc.petfile-tmp"
+    printf '  removed the petfile line(s) from %s\n' "$(short "$rc")"
+  fi
+done
+if [ "${1:-}" = "--all" ]; then
+  rm -f "$CONF/pet.txt"; rmdir "$CONF" 2>/dev/null || true
+  printf '  removed your pet.txt and %s\n' "$(short "$CONF")"
+else
+  [ -e "$CONF/pet.txt" ] && printf '  kept your pet at %s  (./uninstall --all removes it too)\n' "$(short "$CONF/pet.txt")"
+fi
+printf '\n'
