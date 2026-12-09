@@ -135,7 +135,7 @@ All of it is plain text: [`pet`](pet), [`install`](install), [`uninstall`](unins
 
 <!-- gallery:start -->
 <table>
-<tr><td align="center"><a href="gallery/pip.txt"><img src="gallery/pip.svg" width="96" alt="Pip"></a><br><b>Pip</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td></tr>
+<tr><td align="center"><a href="gallery/pip.txt"><img src="gallery/pip.svg" width="96" alt="Pip"></a><br><b>Pip</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="gallery/bolt.txt"><img src="gallery/bolt.svg" width="96" alt="Bolt"></a><br><b>Bolt</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="gallery/boo.txt"><img src="gallery/boo.svg" width="96" alt="Boo"></a><br><b>Boo</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="gallery/lily.txt"><img src="gallery/lily.svg" width="96" alt="Lily"></a><br><b>Lily</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="gallery/mochi.txt"><img src="gallery/mochi.svg" width="96" alt="Mochi"></a><br><b>Mochi</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td></tr>
 </table>
 <!-- gallery:end -->
 

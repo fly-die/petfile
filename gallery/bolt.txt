@@ -1,0 +1,21 @@
+# by: fly-die
+name Bolt
+
+color h 6b675f
+color f cfe4e6
+color d 121211
+color r cf6257
+
+grid
+.....rr.....
+.....hh.....
+.....hh.....
+..hhhhhhhh..
+.hhhhhhhhhh.
+.hffffffffh.
+.hffffffffh.
+.hfdffffdfh.
+.hfdffffdfh.
+.hffffffffh.
+.hhhhhhhhhh.
+..hh....hh..

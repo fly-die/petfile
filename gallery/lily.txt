@@ -1,0 +1,20 @@
+# by: fly-die
+name Lily
+
+color g 78dc96
+color d 121211
+color p eaa9b9
+
+grid
+............
+............
+..gg....gg..
+.gggg..gggg.
+.gggggggggg.
+gggggggggggg
+gggggggggggg
+ggdggggggdgg
+ggdggggggdgg
+gggpggggpggg
+.gggggggggg.
+..gg....gg..

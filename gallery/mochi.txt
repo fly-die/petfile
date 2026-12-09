@@ -1,0 +1,20 @@
+# by: fly-die
+name Mochi
+
+color o dc8f4e
+color d 121211
+color p eaa9b9
+
+grid
+............
+..o......o..
+..oo....oo..
+..ooo..ooo..
+..oooooooo..
+.oooooooooo.
+.oooooooooo.
+.oodoooodoo.
+.oodoooodoo.
+.ooooppoooo.
+..oooooooo..
+...oo..oo...

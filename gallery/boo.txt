@@ -1,0 +1,19 @@
+# by: fly-die
+name Boo
+
+color w f5f1e8
+color d 121211
+
+grid
+............
+...wwwwww...
+..wwwwwwww..
+.wwwwwwwwww.
+.wwwwwwwwww.
+.wwwwwwwwww.
+.wwwwwwwwww.
+.wwwdwwdwww.
+.wwwdwwdwww.
+.wwwwwwwwww.
+.wwwwwwwwww.
+.ww..ww..ww.

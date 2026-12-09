@@ -2,7 +2,7 @@
 
 <!-- gallery:start -->
 <table>
-<tr><td align="center"><a href="pip.txt"><img src="pip.svg" width="96" alt="Pip"></a><br><b>Pip</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td></tr>
+<tr><td align="center"><a href="pip.txt"><img src="pip.svg" width="96" alt="Pip"></a><br><b>Pip</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="bolt.txt"><img src="bolt.svg" width="96" alt="Bolt"></a><br><b>Bolt</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="boo.txt"><img src="boo.svg" width="96" alt="Boo"></a><br><b>Boo</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="lily.txt"><img src="lily.svg" width="96" alt="Lily"></a><br><b>Lily</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td><td align="center"><a href="mochi.txt"><img src="mochi.svg" width="96" alt="Mochi"></a><br><b>Mochi</b><br><sub>by <a href="https://github.com/fly-die">fly-die</a></sub></td></tr>
 </table>
 <!-- gallery:end -->
 
